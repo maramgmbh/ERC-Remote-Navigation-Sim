@@ -14,15 +14,16 @@ For the dockerized version, skip to the [Using Docker](#using-docker) section.
     1. [Published Topics](#published-topics)
     1. [Services](#services)
     1. [Parameters Set](#parameters-set)
+1. [Migration notes](#migration-notes)
 1. [Troubleshooting](#troubleshooting)
 
 ## Prerequisites
 
-The current version of the simulation targets [ROS Noetic Ninjemys](http://wiki.ros.org/noetic/Installation/) distribution and was mainly developed and tested on [Ubuntu 20.04 Focal Fossa](https://releases.ubuntu.com/20.04/).
+The current version of the simulation targets [ROS 2 Jazzy Jalisco](https://docs.ros.org/en/jazzy/Installation.html) and Gazebo Harmonic (via `ros_gz`), and was mainly developed and tested on [Ubuntu 24.04 Noble Numbat](https://releases.ubuntu.com/24.04/).
 
 The tools necessary to build this project can be installed with apt:
 ```sh
-sudo apt install python3-rosdep python3-catkin-tools
+sudo apt install python3-rosdep python3-colcon-common-extensions
 ```
 
 ## Building
@@ -43,12 +44,11 @@ first. Then, to install the dependencies, type:
 ```sh
 rosdep update
 sudo apt update
-rosdep install --rosdistro noetic --from-paths src -iy
+rosdep install --rosdistro jazzy --from-paths src -iy
 ```
-Now, use the `catkin` tool to build the workspace:
+Now, use the `colcon` tool to build the workspace:
 ```sh
-catkin config --extend /opt/ros/noetic
-catkin build
+colcon build
 ```
 
 ## Updating
@@ -64,41 +64,41 @@ git submodule update --init
 
 The new versions of the packages may have added some new dependencies so make sure to install them by running `rosdep install` command again:
 ```sh
-rosdep install --rosdistro noetic --from-paths src -iy
+rosdep install --rosdistro jazzy --from-paths src -iy
 ```
 
 And rebuild the workspace:
 ```sh
-catkin build
+colcon build
 ```
 
 ## Launching
 
-Make sure you source the devel space on each terminal session you want to use the simulation on:
+Make sure you source the install space on each terminal session you want to use the simulation on:
 ```sh
-source devel/setup.bash
+source install/setup.bash
 ```
 
 To start the simulation and gazebo GUI, type:
 ```sh
-roslaunch leo_erc_gazebo leo_marsyard.launch
+ros2 launch leo_erc_gazebo leo_marsyard.launch.py
 ```
 
 To visualize the model in Rviz, type on another terminal session:
 ```sh
-roslaunch leo_erc_viz rviz.launch
+ros2 launch leo_erc_viz rviz.launch.xml
 ```
 
 The `HazCam` and `NavCam` displays should show the images from the simulated cameras.
 
-To test teleoperation with a keyboard, you can run the `key_teleop` node:
+To test teleoperation with a keyboard, type:
 ```sh
-rosrun leo_erc_teleop key_teleop
+ros2 launch leo_erc_teleop key_teleop.launch.xml
 ```
 
 To control the Rover using a joystick, type:
 ```sh
-roslaunch leo_erc_teleop joy_teleop.launch
+ros2 launch leo_erc_teleop joy_teleop.launch.xml
 ```
 
 The command mapping was set for the Xbox 360 controller and looks like this:
@@ -110,7 +110,7 @@ The command mapping was set for the Xbox 360 controller and looks like this:
 | A button                  | drop the next probe                    |
 | B button                  | despawn probes and reset probe counter |
 
-To modify it, you can edit the `joy_mapping.yaml` file inside the `leo_erc_teleop` package.
+To modify it, you can edit the `joy_config.yaml` file inside the `leo_erc_teleop` package.
 
 ## Using Docker
 
@@ -224,13 +224,14 @@ This section describes ROS topics, services and parameters that are available on
 
     Calibration data for the left ZED2 unrectified camera.
 
-* **`zed2/left/image_rect_color`** ([sensor_msgs/Image])
+* **`zed2/left/image`** ([sensor_msgs/Image])
 
-    Rectified color images from the left ZED2 camera.
+    Rectified color images from the left ZED2 camera. \
+    **Renamed** from `zed2/left/image_rect_color`: Gazebo Harmonic's native `rgbd_camera` sensor uses a fixed `image` / `depth_image` / `points` / `camera_info` topic suffix convention.
 
 * **`zed2/left/camera_info`** ([sensor_msgs/CameraInfo])
 
-    Calibration data for the left ZED2 camera.
+    Calibration data for the left ZED2 camera (shared by the rectified color and depth image).
 
 * **`zed2/right_raw/image_raw_color`** ([sensor_msgs/Image])
 
@@ -248,17 +249,13 @@ This section describes ROS topics, services and parameters that are available on
 
     Calibration data for the right ZED2 camera.
 
-* **`zed2/depth/depth_registered`** ([sensor_msgs/Image])
+* **`zed2/left/depth_image`** ([sensor_msgs/Image])
 
-    Depth map image registered on left ZED2 camera image.
+    Depth map image registered on the left ZED2 camera image. **Renamed** from `zed2/depth/depth_registered`, see above.
 
-* **`zed2/depth/camera_info`** ([sensor_msgs/CameraInfo])
+* **`zed2/left/points`** ([sensor_msgs/PointCloud2])
 
-    Depth camera calibration data.
-
-* **`zed2/point_cloud/cloud_registered`** ([sensor_msgs/PointCloud2])
-
-    Registered color point cloud.
+    Registered color point cloud. **Renamed** from `zed2/point_cloud/cloud_registered`, see above.
 
 * **`zed2/imu/data`** ([sensor_msgs/Imu])
 
@@ -293,11 +290,11 @@ This section describes ROS topics, services and parameters that are available on
 
     The URDF model of the robot.
 
-* **`probe_description`** (type: `str`) **(Only in the simulation)**
+* **`pdu_node.probe_description`** (type: `str`) **(Only in the simulation)**
 
     The URDF model of the probe.
 
-* **`pdu_node/probe_spawn_translation/x | y | z`** (type: `float`) **(Only in the simulation)**
+* **`pdu_node.probe_spawn_translation.x | y | z`** (type: `float`) **(Only in the simulation)**
 
     Probe spawn point translation from the base_footprint frame.
 
@@ -316,6 +313,30 @@ This section describes ROS topics, services and parameters that are available on
 [std_msgs/UInt8]: http://docs.ros.org/en/melodic/api/std_msgs/html/msg/UInt8.html
 [std_srvs/Trigger]: http://docs.ros.org/en/api/std_srvs/html/srv/Trigger.html
 [std_msgs/Float32]: http://docs.ros.org/en/noetic/api/std_msgs/html/msg/Float32.html
+
+## Migration notes
+
+This repository was ported from ROS 1 Noetic / Gazebo Classic to ROS 2 Jazzy / Gazebo Harmonic, following the same
+architecture LeoRover itself adopted for its own ROS 2 packages
+([leo_common-ros2](https://github.com/LeoRover/leo_common-ros2), [leo_simulator-ros2](https://github.com/LeoRover/leo_simulator-ros2)):
+Gazebo's built-in `gz-sim` systems (`DiffDrive`, `JointStatePublisher`, `OdometryPublisher`, native `camera`/`rgbd_camera`/`imu` sensors)
+replace `gazebo_ros_control`/`ros2_control`/`controller_manager`, and `ros_gz_bridge`/`ros_gz_image` replace the old `gazebo_ros` topic wiring.
+
+A few things could not be verified without an actual Gazebo Harmonic run and are worth double-checking:
+
+* **Probe spawning/despawning** (`pdu_node`) now goes through the `ros_gz_interfaces/srv/SpawnEntity` and `DeleteEntity`
+  services bridged from `/world/<world>/create` and `/world/<world>/remove`. The `relative_to` field used to spawn the
+  probe relative to the rover's `base_footprint` link has had incomplete support in some Gazebo Harmonic releases —
+  if probes spawn at the wrong pose, this is the first place to look.
+* **Skid-steering friction tuning**: the ROS 1 worlds relied on ODE's `cone_model` friction solver
+  (`"IMPORTANT for skid steering to properly work"`). Gazebo Harmonic worlds now use DART with the bullet collision
+  detector (matching LeoRover's own Harmonic worlds), which may need retuning of wheel friction/slip parameters.
+* **Landmark/lava materials**: the Ogre1 `.material` scripts (`ERC_Landmark/*`, `Marsyard/Lava`) were kept as-is; Gazebo
+  Harmonic's default Ogre2 renderer supports simple ambient/diffuse/texture scripts like these, but this hasn't been
+  visually verified. The `Gazebo/Wood` built-in material (not shipped by Gazebo Harmonic) was replaced with a plain
+  brown ambient/diffuse color.
+* **ZED2 depth/point cloud topics were renamed** (see [Published topics](#published-topics) above) to match Gazebo
+  Harmonic's fixed `rgbd_camera` sensor topic suffixes, instead of trying to remap them back to the old names.
 
 ## Troubleshooting
 
